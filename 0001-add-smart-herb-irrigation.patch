@@ -1,0 +1,160 @@
+diff --git a/configs/raspberrypi5_irrigation_defconfig b/configs/raspberrypi5_irrigation_defconfig
+new file mode 100644
+index 0000000..c8eaa11
+--- /dev/null
++++ b/configs/raspberrypi5_irrigation_defconfig
+@@ -0,0 +1,64 @@
++BR2_aarch64=y
++BR2_cortex_a76=y
++BR2_TOOLCHAIN_EXTERNAL=y
++BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
++BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
++BR2_TOOLCHAIN_EXTERNAL_GDB_SERVER_COPY=y
++BR2_TARGET_OPTIMIZATION="-mcpu=cortex-a76"
++BR2_GLOBAL_PATCH_DIR="board/raspberrypi/patches"
++BR2_DOWNLOAD_FORCE_CHECK_HASHES=y
++BR2_TARGET_GENERIC_ROOT_PASSWD="root"
++BR2_SYSTEM_DHCP="eth0"
++BR2_ROOTFS_OVERLAY="board/raspberrypi5/logtel-overlay"
++BR2_ROOTFS_POST_BUILD_SCRIPT="board/raspberrypi5/post-build.sh"
++BR2_ROOTFS_POST_IMAGE_SCRIPT="board/raspberrypi5/post-image.sh"
++BR2_LINUX_KERNEL=y
++BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
++BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="$(call github,raspberrypi,linux,21b410140c47ffab5668399f6f143c7d7b935c8b)/linux-21b410140c47ffab5668399f6f143c7d7b935c8b.tar.gz"
++BR2_LINUX_KERNEL_PATCH="logtelPatches/linux"
++BR2_LINUX_KERNEL_DEFCONFIG="bcm2712"
++BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="board/raspberrypi/linux-4k-page-size.fragment"
++BR2_LINUX_KERNEL_DTS_SUPPORT=y
++BR2_LINUX_KERNEL_INTREE_DTS_NAME="broadcom/bcm2712-rpi-5-b broadcom/bcm2712d0-rpi-5-b broadcom/bcm2712-rpi-500"
++BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
++BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
++BR2_PACKAGE_XZ=y
++BR2_PACKAGE_SPIDEV_TEST=y
++BR2_PACKAGE_SMART_HERB_IRRIGATION=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_BT=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
++BR2_PACKAGE_RPI_FIRMWARE=y
++BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="board/raspberrypi5/config_5.txt"
++BR2_PACKAGE_RPI_FIRMWARE_CMDLINE_FILE="board/raspberrypi5/cmdline_5.txt"
++BR2_PACKAGE_LIBGPIOD_TOOLS=y
++BR2_PACKAGE_LIBCURL_CURL=y
++BR2_PACKAGE_DROPBEAR=y
++BR2_PACKAGE_GESFTPSERVER=y
++BR2_PACKAGE_IW=y
++BR2_PACKAGE_OPENNTPD=y
++BR2_PACKAGE_WIRELESS_REGDB=y
++BR2_PACKAGE_WPA_SUPPLICANT=y
++BR2_PACKAGE_WPA_SUPPLICANT_WEXT=y
++BR2_PACKAGE_WPA_SUPPLICANT_WIRED=y
++BR2_PACKAGE_WPA_SUPPLICANT_IBSS_RSN=y
++BR2_PACKAGE_WPA_SUPPLICANT_OVERRIDES=y
++BR2_PACKAGE_WPA_SUPPLICANT_AUTOSCAN=y
++BR2_PACKAGE_WPA_SUPPLICANT_HOTSPOT=y
++BR2_PACKAGE_WPA_SUPPLICANT_DEBUG_SYSLOG=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPS=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
++BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPA_CLIENT_SO=y
++BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
++BR2_PACKAGE_WPA_SUPPLICANT_WEP=y
++BR2_PACKAGE_KMOD=y
++BR2_PACKAGE_KMOD_TOOLS=y
++BR2_TARGET_ROOTFS_EXT2=y
++BR2_TARGET_ROOTFS_EXT2_4=y
++BR2_TARGET_ROOTFS_EXT2_SIZE="120M"
++# BR2_TARGET_ROOTFS_TAR is not set
++BR2_PACKAGE_HOST_DOSFSTOOLS=y
++BR2_PACKAGE_HOST_GENIMAGE=y
++BR2_PACKAGE_HOST_KMOD_XZ=y
++BR2_PACKAGE_HOST_MTOOLS=y
+diff --git a/package/Config.in b/package/Config.in
+index 6058800..ea3acb4 100644
+--- a/package/Config.in
++++ b/package/Config.in
+@@ -433,6 +433,7 @@ comment "X window managers"
+ endmenu
+ 
+ menu "Hardware handling"
++source "package/smart-herb-irrigation/Config.in"
+ menu "Firmware"
+ 	source "package/am33x-cm3/Config.in"
+ 	source "package/armbian-firmware/Config.in"
+diff --git a/package/smart-herb-irrigation/Config.in b/package/smart-herb-irrigation/Config.in
+new file mode 100644
+index 0000000..694a788
+--- /dev/null
++++ b/package/smart-herb-irrigation/Config.in
+@@ -0,0 +1,17 @@
++config BR2_PACKAGE_SMART_HERB_IRRIGATION
++	bool "smart-herb-irrigation"
++	depends on BR2_TOOLCHAIN_HEADERS_AT_LEAST_4_8
++	depends on BR2_TOOLCHAIN_HAS_THREADS
++	depends on BR2_USE_MMU
++	depends on BR2_USE_WCHAR
++	select BR2_PACKAGE_I2C_TOOLS
++	select BR2_PACKAGE_LIBGPIOD
++	select BR2_PACKAGE_CJSON
++	select BR2_PACKAGE_LIBCURL
++	select BR2_PACKAGE_LIBCURL_FORCE_TLS
++	select BR2_PACKAGE_OPENSSL
++	select BR2_PACKAGE_CA_CERTIFICATES
++	select BR2_PACKAGE_LOGROTATE
++	help
++	  Monitor soil and air sensors and control irrigation using
++	  soil moisture and a weather forecast.
+\ No newline at end of file
+diff --git a/package/smart-herb-irrigation/irrigation.logrotate b/package/smart-herb-irrigation/irrigation.logrotate
+new file mode 100644
+index 0000000..c6b343d
+--- /dev/null
++++ b/package/smart-herb-irrigation/irrigation.logrotate
+@@ -0,0 +1,7 @@
++/var/lib/irrigation/irrigation.csv {
++    weekly
++    rotate 5
++    missingok
++    notifempty
++    create 0644 root root
++}
+\ No newline at end of file
+diff --git a/package/smart-herb-irrigation/smart-herb-irrigation.mk b/package/smart-herb-irrigation/smart-herb-irrigation.mk
+new file mode 100644
+index 0000000..4f8ee14
+--- /dev/null
++++ b/package/smart-herb-irrigation/smart-herb-irrigation.mk
+@@ -0,0 +1,33 @@
++SMART_HERB_IRRIGATION_VERSION = cd585b74cdb694c1d8efbdae835ac77f82aa2539
++SMART_HERB_IRRIGATION_SITE = https://github.com/Lior-Stein/smart-herb-irrigation.git
++SMART_HERB_IRRIGATION_SITE_METHOD = git
++SMART_HERB_IRRIGATION_DEPENDENCIES = i2c-tools libgpiod libcurl cjson ca-certificates logrotate
++
++define SMART_HERB_IRRIGATION_BUILD_CMDS
++	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) \
++		CC="$(TARGET_CC)" \
++		CPPFLAGS="$(TARGET_CPPFLAGS)" \
++		CFLAGS="$(TARGET_CFLAGS) -pthread" \
++		LDFLAGS="$(TARGET_LDFLAGS)"
++endef
++
++define SMART_HERB_IRRIGATION_INSTALL_TARGET_CMDS
++	$(INSTALL) -D -m 0755 $(@D)/irrigation $(TARGET_DIR)/usr/bin/irrigation
++	$(INSTALL) -D -m 0644 $(@D)/irrigation.conf $(TARGET_DIR)/etc/irrigation.conf
++	$(INSTALL) -d -m 0755 $(TARGET_DIR)/var/lib/irrigation
++	$(INSTALL) -D -m 0644 $(TOPDIR)/package/smart-herb-irrigation/irrigation.logrotate \
++		$(TARGET_DIR)/etc/irrigation-logrotate.conf
++	$(INSTALL) -d -m 0755 $(TARGET_DIR)/etc/cron/crontabs
++	cron_file="$(TARGET_DIR)/etc/cron/crontabs/root"; \
++	job='0 3 * * * /usr/sbin/logrotate -s /var/lib/irrigation/logrotate.status /etc/irrigation-logrotate.conf'; \
++	touch "$$cron_file" && \
++	{ grep -Fqx -- "$$job" "$$cron_file" || \
++	  printf '\n%s\n' "$$job" >> "$$cron_file"; } && \
++	chmod 0600 "$$cron_file"
++endef
++
++define SMART_HERB_IRRIGATION_INSTALL_INIT_SYSV
++	$(INSTALL) -D -m 0755 $(@D)/S99irrigation $(TARGET_DIR)/etc/init.d/S99irrigation
++endef
++
++$(eval $(generic-package))
+\ No newline at end of file
